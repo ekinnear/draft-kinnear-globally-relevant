@@ -52,12 +52,19 @@ network changes, subject to normal TTL expiry.
 
 When a client changes its network attachment, for example, by switching from one
 Wi-Fi network to another, transitioning between Wi-Fi and cellular
-connectivity, or connecting or disconnecting a VPN, current practice requires
-it to re-resolve DNS records for connections on the new network attachment.
-This is because DNS answers may be network-specific due to split-horizon DNS
-deployments, geographic load balancing, or network-level content policies. The
-re-resolution adds latency to connection establishment after every network
-transition, delaying the user experience.
+connectivity, or connecting or disconnecting a VPN, many clients do not
+reuse cached DNS answers across the change: they either discard them or keep
+them scoped to the network attachment on which they were obtained, and
+re-resolve DNS records for connections on the new network attachment. They
+do so because DNS answers may be network-specific
+due to split-horizon DNS deployments, geographic load balancing, or
+network-level content policies. For example, by default a node that is aware of
+Provisioning Domains uses name resolution results only within the
+Provisioning Domain from which they were obtained
+({{Section 5.2.1 of ?RFC7556}}), and HTTP clients remove cached alternative
+services that lack the "persist" flag when they detect a network change
+({{Section 2.2 of ?RFC7838}}). The re-resolution adds latency to connection
+establishment after every network transition, delaying the user experience.
 
 Many widely-used services, however, serve DNS answers that are identical
 regardless of which network the query traverses. Their HTTPS and SVCB resource
@@ -68,14 +75,18 @@ overhead that delays connection establishment without providing any benefit.
 
 This document defines a new SvcParamKey called "globally-relevant" for SVCB
 and HTTPS resource records {{RFC9460}}. It is a boolean flag with an empty
-value that authoritative DNS servers set to indicate the record's service
+value that zone operators set to indicate the record's service
 binding parameters are valid regardless of network context. Clients observing
 this flag MAY continue using cached SVCB and HTTPS records after network
 transitions, avoiding the latency of re-resolution.
 
 This mechanism is strictly opt-in. Services that do not include the
 "globally-relevant" SvcParamKey continue with current behavior, and their
-records are treated as network-scoped as they are today.
+records are treated as network-scoped as they are today. This document does
+not require any client to discard cached answers on a network change; it only
+relaxes that behavior for clients that already scope cached answers to a
+network attachment. Clients that do not, such as servers in a data center,
+are unaffected.
 
 
 # Conventions and Definitions
@@ -104,6 +115,11 @@ services, this is the origin server as defined in
 {{Section 3.6 of ?RFC9110}}. The `ipv4hint` and `ipv6hint` parameters of
 an SVCB or HTTPS record are hints for reaching this server.
 
+Zone operator:
+: The entity responsible for the contents of a zone, including the SVCB and
+HTTPS records published in it, whether or not that entity runs the
+authoritative server software that serves the zone.
+
 Operator:
 : In this document, an entity that runs both the authoritative server for
 a service's zone and the origin server for that service. Where a single
@@ -115,7 +131,7 @@ queries and connections.
 
 The "globally-relevant" SvcParamKey is a boolean flag parameter for SVCB and
 HTTPS resource records {{RFC9460}}. Its presence indicates that the
-authoritative DNS server asserts the service binding parameters in this record
+zone operator asserts the service binding parameters in this record
 are valid regardless of the client's network attachment point.
 
 ## Wire Format
@@ -173,8 +189,8 @@ On IPv6-only networks that provide NAT64 connectivity {{?RFC6146}}, clients can
 synthesize IPv6 addresses from IPv4 addresses using the network's NAT64 prefix,
 discovered via Router Advertisements {{?RFC8781}} or DNS-based mechanisms
 {{?RFC7050}}. The "globally-relevant" flag asserts that the addresses in
-`ipv4hint` and `ipv6hint` are globally valid as published by the authoritative
-server; it does not assert the validity of any locally-synthesized addresses
+`ipv4hint` and `ipv6hint` are globally valid as published by the zone operator;
+it does not assert the validity of any locally-synthesized addresses
 derived from those hints.
 
 If a client has synthesized an IPv6 address from an `ipv4hint` value using one
@@ -185,7 +201,7 @@ remains valid and can be used as input to the new synthesis.
 
 # Server Behavior
 
-An authoritative DNS server SHOULD set the "globally-relevant" SvcParamKey
+A zone operator SHOULD set the "globally-relevant" SvcParamKey
 only when the service binding parameters in the record are consistent across
 all resolvers and network paths. This typically applies to globally-deployed
 services with uniform configurations.
@@ -199,7 +215,7 @@ the flag MUST NOT be set.
 In particular, if the record includes `ipv4hint` or `ipv6hint` parameters,
 the addresses contained in those hints MUST be reachable and correct on all
 networks, not just the network on which the record was originally resolved.
-Servers that use address hints to direct clients to network-specific
+Zone operators that use address hints to direct clients to network-specific
 endpoints (e.g., CDN edge nodes selected by resolver location) MUST NOT set
 the "globally-relevant" flag unless those address hints are valid globally.
 
@@ -228,18 +244,19 @@ locally-modified response is valid on other networks.
 
 ## Incorrect Use {#incorrect-use}
 
-If an authoritative server incorrectly sets the "globally-relevant" flag on a
+If a zone operator incorrectly sets the "globally-relevant" flag on a
 record whose parameters vary by network, clients may use inappropriate service
 configurations after a network change. This could manifest as connection
 failures or as connections to unintended endpoints if address hints are
-incorrect for the client's new network. Operators bear responsibility for
+incorrect for the client's new network. Zone operators bear responsibility for
 ensuring the flag is only set on records with truly globally-consistent
 parameters.
 
-Clients MUST NOT reuse cached address hints across network changes for
-connections that are not authenticated by a security protocol, such as TLS.
-This allows clients to reject connections established to an address that
-responds to incoming packets, but no longer represents the desired host.
+Clients MUST NOT rely on the "globally-relevant" flag to reuse cached address
+hints across network changes for connections that are not authenticated by a
+security protocol, such as TLS. Authentication allows clients to reject
+connections established to an address that responds to incoming packets, but
+no longer represents the desired host.
 
 
 ## Network Filtering
@@ -272,7 +289,7 @@ unnecessarily after network changes. This degrades performance to current
 behavior but does not otherwise affect security.
 
 An on-path attacker could also add the "globally-relevant" flag to a record that
-the authoritative server did not mark as globally relevant. The impact of this
+the zone operator did not mark as globally relevant. The impact of this
 is limited: the client may reuse a record that would otherwise have been
 re-resolved, which is only problematic if the record was network-specific, and
 the resulting connection will fail to authenticate the host. DNSSEC also
