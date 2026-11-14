@@ -221,18 +221,18 @@ intermediary that relays an SVCB or HTTPS record passes the
 relevance is made by the zone operator, and intermediaries are not in a
 position to make or override this determination.
 
-Some intermediaries return answers that differ from those published by the
-zone operator, for example when applying a content filtering policy or when
-synthesizing records. Such an intermediary is effectively the source of that
-answer. If an intermediary alters an SVCB or HTTPS record, or synthesizes one,
-the resulting record MUST NOT carry the "globally-relevant" flag, as the
-intermediary cannot assert that its locally-modified response is valid on
+Some intermediaries synthesize answers, for example a filtering resolver
+that answers from local policy data. When an intermediary synthesizes a
+response, it is effectively acting as the source of that answer. Such
+synthesized answers SHOULD NOT carry the "globally-relevant" flag, as the
+intermediary cannot assert that its locally-generated response is valid on
 other networks.
 
 Because the flag is carried in the RDATA of the SVCB or HTTPS record, it is
-covered by the record's DNSSEC signature when the zone is signed. A validating
-client therefore detects an intermediary that adds, removes, or otherwise
-alters the flag in a signed record. See {{dnssec}}.
+covered by the RRset's DNSSEC signature when the zone is signed. An
+intermediary relaying a record therefore never needs to remove the flag, and
+a validating client verifies the flag along with the rest of the record. See
+{{dnssec}}.
 
 
 # Security Considerations
