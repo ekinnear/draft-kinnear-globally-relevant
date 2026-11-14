@@ -148,6 +148,9 @@ When a client receives an SVCB or HTTPS record containing the
 "globally-relevant" SvcParamKey, it MAY retain the cached record and continue
 using its service parameters after a network attachment change.
 
+A client MUST NOT reuse a record across a network attachment change unless the
+record is held in a cache that meets the requirements of {{identity-scope}}.
+
 The record's TTL still applies. The "globally-relevant" flag does not extend the
 record's cache lifetime; it only permits reuse of the cached record across
 network changes within the remaining TTL window.
@@ -155,9 +158,6 @@ network changes within the remaining TTL window.
 If a client experiences connection failures when using cached parameters after a
 network change, it SHOULD re-resolve the record regardless of the
 "globally-relevant" flag.
-
-A client MUST NOT reuse a record across a network attachment change unless the
-record is held in a cache that meets the requirements of {{identity-scope}}.
 
 Clients MAY choose to ignore the "globally-relevant" flag entirely and always
 re-resolve on network changes. This flag is purely permissive and does not
@@ -256,6 +256,14 @@ alternative resolvers, encrypted DNS, or connecting directly to known IP
 addresses in some cases. Networks that require effective traffic control
 already need to enforce policies at layers beyond DNS, such as IP-level or
 SNI-based firewalling. The "globally-relevant" flag does not change this.
+
+A client that refreshes a globally relevant record in the background on a new
+network, for example before its TTL expires, can find that the new network
+blocks or refuses the resolution. In that case, the client SHOULD stop using
+the cached record rather than continuing to connect to the cached endpoints.
+A failed refresh on a network that otherwise resolves DNS indicates that the
+cached parameters might not be appropriate for that network, regardless of
+the flag.
 
 
 ## DNSSEC Considerations
