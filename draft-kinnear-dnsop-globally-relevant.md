@@ -156,6 +156,9 @@ If a client experiences connection failures when using cached parameters after a
 network change, it SHOULD re-resolve the record regardless of the
 "globally-relevant" flag.
 
+A client MUST NOT reuse a record across a network attachment change unless the
+record is held in a cache that meets the requirements of {{identity-scope}}.
+
 Clients MAY choose to ignore the "globally-relevant" flag entirely and always
 re-resolve on network changes. This flag is purely permissive and does not
 mandate any specific client behavior.
@@ -281,155 +284,91 @@ protects against both of these modification attacks, when deployed.
 
 # Privacy Considerations
 
-## Cross-Network Client Tracking via Unique Addresses
+## Cross-Network Linkability {#linkability}
 
-The "globally-relevant" flag permits a client to use cached `ipv6hint` (or
-`ipv4hint`) addresses across network attachment changes. An operator that
-wishes to track a specific client across networks could exploit this by
-having its authoritative server return a per-client unique address, for
-example by encoding a client identifier in some of the bits of an IPv6
-address, and then observing the resulting connections at its origin server
-from multiple networks. Because the client reuses the cached address after
-a network change, the operator observes the same unique address connecting
-to its origin server from a different network and links a single client
-identity to both networks.
+When a client re-resolves an SVCB or HTTPS record after a network change, the
+zone operator has an opportunity to return a different answer, and values
+selected for the previous resolution are discarded. When a client reuses a
+record across networks, any value that the operator selected for that client
+is presented again from the new network. An operator that wishes to track a
+client across networks can therefore encode an identifier in any part of the
+record that influences the client's subsequent behavior in a way the operator
+can observe. Examples include:
 
-Without "globally-relevant", the client would re-resolve on the new
-network, and the authoritative server would issue a fresh unique address
-for that resolution. The operator would have no DNS-derived signal linking
-the resolutions as the same client, and the connections arriving at the
-origin server would carry different addresses, offering no linkage there
-either. The cross-network linkage exists in this design only because the
-unique address itself acts as a stable identifier that the client carries
-across networks instead of being replaced at each resolution.
+* a per-client address in `ipv4hint` or `ipv6hint`, observed when the client
+  connects to that address;
 
-{{Section 7.1 of ?RFC9076}} recognizes a related class of attack in which
-a user is "re-identified via DNS queries... regardless of the location from
-which the user makes those queries", based on query-pattern correlation
-across time. The cross-network linkage described in this section achieves
-the same result through a different mechanism: rather than correlating
-recurring query patterns observed by a passive watcher, an operator actively
-seeds a chosen identifier into the response returned by its authoritative
-server and recognizes it when the client connects to the resulting address
-at the origin server.
+* a per-client ServiceMode TargetName, observed when the client resolves that
+  name or connects to the address it resolves to;
 
-### Comparison to Existing Tracking Vectors
+* a per-client ECH configuration ({{?I-D.ietf-tls-svcb-ech}}), whose
+  configuration identifier and public key are observed by the client-facing
+  server;
 
-#### Recursive Resolvers and Anonymity Sets
+* a per-client `port` value, observed when the client connects to that port;
+  and
 
-An authoritative server that returns a per-client unique answer today
-already observes that answer being requested by a specific recursive
-resolver. For clients using a shared public or ISP recursive resolver, the
-authoritative server sees the recursive resolver's address, and the
-client is part of an anonymity set composed of that recursive resolver's
-other users (see {{Section 6.2 of ?RFC9076}}). The set's size depends on
-the deployment (see {{Section 3.3 of ?RFC6973}} for definitions of
-anonymity sets).
+* a per-client sequence of SvcPriority values across several ServiceMode
+  records, observed through the order in which the client attempts the
+  corresponding endpoints, for example when the operator's servers reject
+  connections with a TCP RST to cause the client to try the next endpoint.
 
-This "hiding" by the recursive resolver is incomplete where the EDNS Client
-Subnet (ECS) option {{?RFC7871}} is used. {{Section 6.2 of ?RFC9076}} notes
-that with ECS, the authoritative name server "sees the original IP address
-(or prefix, depending on the setup)" rather than only the recursive
-resolver's address. An authoritative server returning a per-client unique
-answer can therefore correlate that answer with the client's subnet on
-each fresh resolution, providing some cross-network correlation even
-without the "globally-relevant" flag.
+This list is not exhaustive. Any SvcParam whose value affects client behavior
+that the operator can observe can carry an identifier.
 
-Without the "globally-relevant" flag, the authoritative server's view is
-partitioned by recursive resolver: it sees one anonymity set per recursive
-resolver, and a single client moving between networks that use different
-recursive resolvers appears as independent observations from disjoint sets.
-Caching at each recursive resolver further limits how often the
-authoritative server is queried at all.
+This linkage is of the same kind as that provided by other state that clients
+retain across network changes, such as HTTP cookies {{?RFC6265}} and TLS
+session tickets {{?RFC8446}}. Alternative Services {{?RFC7838}} address the
+same concern for the "persist" parameter by having clients clear cached
+alternative services along with other origin-specific state (see
+{{Section 9.4 of RFC7838}}). This document takes the same approach.
 
-The "globally-relevant" flag allows the operator to join observations that
-would otherwise have been separated by recursive resolver boundaries,
-effectively intersecting the per-recursive-resolver anonymity sets and
-shrinking the set in which any one client is hidden (see
-{{Section 5.2.1 of ?RFC6973}}).
+## Identity-Scoped Caching {#identity-scope}
 
-#### AliasMode and CNAME Targets
+Any cache that honors the "globally-relevant" flag MUST be scoped to the
+client's identity state, and MUST be cleared whenever that identity state is
+cleared. A cache that cannot be scoped in this way MUST ignore the flag.
 
-A similar tracking primitive is already available without the
-"globally-relevant" flag. Authoritative servers can return per-client
-unique CNAME targets, SVCB AliasMode targets ({{Section 2.4.2 of RFC9460}}),
-or other names that function as client identifiers.
+In this document, a client's identity state is the state that allows an
+origin to recognize the client across connections, such as HTTP cookies, TLS
+session tickets, and cached HTTP responses. Many clients maintain several
+such scopes, for example per user profile, per private browsing session, or
+per top-level site. A record cached under one identity scope MUST NOT be
+reused under another.
 
-However, the "globally-relevant" attack described here is harder to mount than
-these similar attacks, since a unique IPv4 or IPv6 address used as an
-`ipv4hint` or `ipv6hint` value must actually be routable to the operator's
-origin server from every network the client uses, whereas a unique CNAME or
-AliasMode target is merely a label that the client subsequently resolves
-through its local recursive resolver, ultimately pointing at a shared address
-that the operator already serves.
+These requirements apply to the cache, regardless of which component
+implements it. For example, a system stub resolver that is shared by many
+applications typically has no knowledge of those applications' identity
+state. Such a resolver ignores the flag and continues to partition its cache
+by network attachment, unless its interface allows applications to identify
+the identity scope that a query belongs to, or to clear cached records when
+they clear their own identity state.
 
-The label-based approach therefore costs the operator only a DNS record per
-identifier, while the address-based approach costs an IP address per
-identifier and the routing infrastructure to receive traffic on each.
+With an identity-scoped cache, an operator that encodes an identifier in a
+globally relevant record learns no more than it could already learn from
+other state retained within that identity scope.
 
-An arbitrarily long CNAME (or DNAME-induced CNAME) chain reintroduces the same
-tracking capability, because the final A or AAAA record in the chain can encode
-a per-client identifier in either its name or its address, and clients caching
-across networks would carry the chain's terminal answer with them.
-{{?RFC1034}} and {{?RFC6672}} do not normatively limit CNAME chain length, and
-{{Section 2.2 of ?RFC6672}} explicitly notes that
-"fairly lengthy valid chains" may occur. SVCB itself requires clients and
-recursive resolvers to cap AliasMode chains at some implementation-chosen
-depth ({{Section 2.4.2 of RFC9460}}), but that cap applies only to SVCB
-aliases, not to CNAME redirections. Implementations can bound CNAME chain
-following for resource reasons, but the limit is not interoperable.
+## Identifier Leakage {#leakage}
 
-Defending against attacks using CNAME chains is out-of-scope for this document,
-but implementations of "globally-relevant" SHOULD generally apply the same
-cross-network caching policy to all elements of an alias chain consistently,
-reusing either all records in the chain after a network change or none, to
-avoid creating partial-reuse states that have privacy properties differing from
-either endpoint of the chain.
+A client might accept being recognized by a service, for example while it is
+signed in, while still expecting that third parties cannot link its activity
+across networks. If a record carrying the "globally-relevant" flag contains
+values that differ between clients, an on-path observer that sees the client's
+connections on more than one network, or several observers that share their
+observations, can use those values to link the client's activity across those
+networks. This leakage can occur without any intent to track. For example, a
+load balancer that returns a randomly selected address or TargetName in each
+response gives each client a value that is likely to be distinct, and that
+value would be carried to every network on which the client reuses the record.
 
-#### Encrypted DNS and ODoH
-
-Encrypted transports such as DNS-over-TLS {{?RFC7858}}, DNS-over-HTTPS
-{{?RFC8484}}, and Oblivious DNS-over-HTTPS {{?RFC9230}} protect the DNS query
-against on-path observers but do not prevent an authoritative server from
-returning a per-client unique answer. {{Section 6.1.4.1 of ?RFC9076}} notes
-that "use of encrypted transports does not reduce the data available in the
-recursive resolver".
-
-ODoH in particular hides the client's IP address from the recursive resolver
-(the "Target" in {{Section 4 of ?RFC9230}}) and the query contents from the
-proxy, but its threat model treats the authoritative server returning unique
-records per-client as out of scope. A Target or any downstream authoritative
-server "could return a DNS answer corresponding to an entity it controls and
-then observe the subsequent connection from a Client" (see {{Section 11
-of ?RFC9230}}). The "globally-relevant" flag does not change this on a single
-network, but it does extend the same attack surface across networks, subject to
-the constraints described above.
-
-### Client Mitigations
-
-Clients implementing this specification SHOULD apply the following
-mitigations to limit the cross-network tracking risk:
-
-* Treat `ipv4hint` and `ipv6hint` values that appear unlikely to be shared
-  with many other clients as candidates for re-resolution after a network
-  change, even when the "globally-relevant" flag is present. Examples
-  include addresses outside well-known anycast ranges, addresses that
-  appear unique to a single client, and addresses with high entropy in
-  the host bits.
-
-* When re-resolving a globally-relevant record on a new network in the
-  background (for example, to refresh before TTL expiry), if the new
-  network blocks or refuses the resolution, stop using the cached record
-  rather than continuing to connect to the previously cached address. A
-  failed refresh on a network that otherwise resolves DNS is a signal that
-  the cached parameters may not be appropriate for the new network,
-  regardless of the flag.
-
-* Apply existing privacy protections for address hints uniformly to
-  globally-relevant records, including the requirement in
-  {{incorrect-use}} that cached address hints not be reused across
-  network changes for connections that are not authenticated by a security
-  protocol such as TLS.
+To avoid such leakage, zone operators SHOULD set the "globally-relevant" flag
+only on records whose contents are identical for all clients. Zone operators
+SHOULD NOT set the flag on records whose contents are selected per query or
+per client, including by random selection among endpoints. A zone operator
+that load balances across several endpoints can instead publish all of them
+in every response. Deployments that serve the same record to all clients,
+such as services reached via anycast addresses, are best suited to the
+"globally-relevant" flag.
 
 
 # IANA Considerations
