@@ -293,19 +293,30 @@ that network. With the flag, a client that reuses the record carries the
 forgery to subsequent networks for the remainder of its TTL, extending the
 attack beyond the network on which it was mounted.
 
-To limit this, clients SHOULD honor the "globally-relevant" flag only for
-records whose integrity is protected between the zone operator and the client,
-such as records that the client has validated with DNSSEC {{?RFC4033}}.
+When the client validates DNSSEC, the flag is covered by the RRset's
+signature, so an attacker can neither add the flag to a signed record nor
+forge a flagged record. A validator also limits the TTL of a validated RRset
+to the original TTL and to the remaining validity of its signature
+({{Section 5.3.3 of ?RFC4035}}), which bounds how long a record can be reused.
+
+Clients SHOULD honor the "globally-relevant" flag only for records whose
+integrity is protected, such as records that the client has validated with
+DNSSEC, or records received over an encrypted connection
+({{?RFC7858}}, {{?RFC8484}}) to a resolver that the client trusts.
+
 Clients that honor the flag for other records SHOULD limit the time for which
 such a record is reused across network changes to a client-chosen maximum
-that is independent of the record's TTL. A client MAY lift this limit for a
-record once it has established a connection to an endpoint described by that
-record that is authenticated for the origin using TLS {{?RFC8446}}.
+that is shorter than the record's TTL. A client MAY lift this limit, but never
+beyond the record's TTL, once it has used the record's parameters to
+establish a connection that is authenticated for the origin using TLS
+{{?RFC8446}}, including acceptance of ECH if the record contains an `ech`
+parameter.
 
 Successful authentication shows that the endpoint can serve the origin, but
 does not show that the record's other parameters are those published by the
 zone operator. In particular, it does not detect an attacker that removed
-parameters, such as `ech`, from an otherwise valid record.
+parameters, such as `ech`, from an otherwise valid record. Only DNSSEC
+validation protects against such removal.
 
 
 # Privacy Considerations
