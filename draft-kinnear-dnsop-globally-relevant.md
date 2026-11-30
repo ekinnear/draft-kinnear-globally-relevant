@@ -217,10 +217,10 @@ says that hints SHOULD NOT be included when most clients use compliant
 recursive resolvers, or when the TargetName is "." (the owner name), because
 they would then add little performance benefit. That rationale does not apply
 to records carrying the "globally-relevant" flag, where the hints are the
-only addresses a client can reuse after a network change. Operators that set
-the flag SHOULD include address hints, subject to the requirement above that
-those addresses be valid on all networks. Anycast addresses commonly meet
-this requirement.
+only addresses a client can reuse after a network change. Zone operators
+that set the flag SHOULD include address hints, subject to the requirement
+above that those addresses be valid on all networks. Anycast addresses
+commonly meet this requirement.
 
 Operators are strongly suggested to carefully audit their DNS configurations
 before deploying the "globally-relevant" flag, as incorrect use could cause
