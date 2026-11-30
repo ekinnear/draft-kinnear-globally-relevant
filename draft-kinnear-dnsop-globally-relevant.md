@@ -288,7 +288,7 @@ An attacker that can inject DNS responses on one network, for example an
 on-path attacker or one that has poisoned the cache of that network's
 resolver, can supply a forged SVCB or HTTPS record that carries the
 "globally-relevant" flag and a long TTL. Without the flag, a client that
-partitions its cache by network discards the forged record when it leaves
+partitions its cache by network stops using the forged record when it leaves
 that network. With the flag, a client that reuses the record carries the
 forgery to subsequent networks for the remainder of its TTL, extending the
 attack beyond the network on which it was mounted.
