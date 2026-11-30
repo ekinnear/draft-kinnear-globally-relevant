@@ -309,7 +309,7 @@ can observe. Examples include:
 * a per-client ServiceMode TargetName, observed when the client resolves that
   name or connects to the address it resolves to;
 
-* a per-client ECH configuration ({{?I-D.ietf-tls-svcb-ech}}), whose
+* a per-client ECH configuration ({{?RFC9848}}), whose
   configuration identifier and public key are observed by the client-facing
   server;
 
