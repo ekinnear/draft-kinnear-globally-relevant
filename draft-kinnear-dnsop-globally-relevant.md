@@ -222,9 +222,10 @@ that set the flag SHOULD include address hints, subject to the requirement
 above that those addresses be valid on all networks. Anycast addresses
 commonly meet this requirement.
 
-Operators are strongly suggested to carefully audit their DNS configurations
-before deploying the "globally-relevant" flag, as incorrect use could cause
-clients to use inappropriate service parameters after network changes.
+Zone operators are strongly suggested to carefully audit their DNS
+configurations before deploying the "globally-relevant" flag, as incorrect
+use could cause clients to use inappropriate service parameters after
+network changes.
 
 # Resolver Behavior
 
