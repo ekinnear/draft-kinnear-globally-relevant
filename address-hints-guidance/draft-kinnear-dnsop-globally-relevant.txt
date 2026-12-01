@@ -5,9 +5,9 @@
 Network Working Group                                         E. Kinnear
 Internet-Draft                                                Apple Inc.
 Intended status: Standards Track                                 N. Jaju
-Expires: 18 May 2027                                            I. Swett
+Expires: 4 June 2027                                            I. Swett
                                                                   Google
-                                                        14 November 2026
+                                                         1 December 2026
 
 
                       Globally Relevant HTTPS RRs
@@ -54,7 +54,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 18 May 2027.
+   This Internet-Draft will expire on 4 June 2027.
 
 Copyright Notice
 
@@ -276,12 +276,12 @@ Table of Contents
    TargetName is "." (the owner name), because they would then add
    little performance benefit.  That rationale does not apply to records
    carrying the "globally-relevant" flag, where the hints are the only
-   addresses a client can reuse after a network change.  Operators that
-   set the flag SHOULD include address hints, subject to the requirement
-   above that those addresses be valid on all networks.  Anycast
-   addresses commonly meet this requirement.
+   addresses a client can reuse after a network change.  Zone operators
+   that set the flag SHOULD include address hints, subject to the
+   requirement above that those addresses be valid on all networks.
+   Anycast addresses commonly meet this requirement.
 
-   Operators are strongly suggested to carefully audit their DNS
+   Zone operators are strongly suggested to carefully audit their DNS
    configurations before deploying the "globally-relevant" flag, as
    incorrect use could cause clients to use inappropriate service
    parameters after network changes.
