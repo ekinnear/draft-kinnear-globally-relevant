@@ -152,6 +152,9 @@ The record's TTL still applies. The "globally-relevant" flag does not extend the
 record's cache lifetime; it only permits reuse of the cached record across
 network changes within the remaining TTL window.
 
+Clients SHOULD apply the limits described in {{injected}} to records that
+are not integrity-protected.
+
 If a client experiences connection failures when using cached parameters after a
 network change, it SHOULD re-resolve the record regardless of the
 "globally-relevant" flag.
@@ -277,6 +280,43 @@ is limited: the client may reuse a record that would otherwise have been
 re-resolved, which is only problematic if the record was network-specific, and
 the resulting connection will fail to authenticate the host. DNSSEC also
 protects against both of these modification attacks, when deployed.
+
+
+## Injected Records {#injected}
+
+An attacker that can inject DNS responses on one network, for example an
+on-path attacker or one that has poisoned the cache of that network's
+resolver, can supply a forged SVCB or HTTPS record that carries the
+"globally-relevant" flag and a long TTL. Without the flag, a client that
+partitions its cache by network stops using the forged record when it leaves
+that network. With the flag, a client that reuses the record carries the
+forgery to subsequent networks for the remainder of its TTL, extending the
+attack beyond the network on which it was mounted.
+
+When the client validates DNSSEC, the flag is covered by the RRset's
+signature, so an attacker can neither add the flag to a signed record nor
+forge a flagged record. A validator also limits the TTL of a validated RRset
+to the original TTL and to the remaining validity of its signature
+({{Section 5.3.3 of ?RFC4035}}), which bounds how long a record can be reused.
+
+Clients SHOULD honor the "globally-relevant" flag only for records whose
+integrity is protected, such as records that the client has validated with
+DNSSEC, or records received over an encrypted connection
+({{?RFC7858}}, {{?RFC8484}}) to a resolver that the client trusts.
+
+Clients that honor the flag for other records SHOULD limit the time for which
+such a record is reused across network changes to a client-chosen maximum
+that is shorter than the record's TTL. A client MAY lift this limit, but never
+beyond the record's TTL, once it has used the record's parameters to
+establish a connection that is authenticated for the origin using TLS
+{{?RFC8446}}, including acceptance of ECH if the record contains an `ech`
+parameter.
+
+Successful authentication shows that the endpoint can serve the origin, but
+does not show that the record's other parameters are those published by the
+zone operator. In particular, it does not detect an attacker that removed
+parameters, such as `ech`, from an otherwise valid record. Only DNSSEC
+validation protects against such removal.
 
 
 # Privacy Considerations
