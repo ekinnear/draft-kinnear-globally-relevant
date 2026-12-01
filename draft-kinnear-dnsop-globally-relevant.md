@@ -97,6 +97,11 @@ Recursive resolver:
 : A DNS resolver that resolves queries on behalf of a client by
 iteratively querying authoritative servers, as defined in {{?RFC9499}}.
 
+Intermediary:
+: Any DNS component between the client and the authoritative server that
+relays DNS responses, including recursive resolvers, forwarders, and DNS
+proxies such as those in customer premises equipment.
+
 Origin server:
 : The server that terminates the client's transport connection to the
 service identified by an SVCB or HTTPS resource record. For HTTP-based
@@ -207,21 +212,27 @@ Operators are strongly suggested to carefully audit their DNS configurations
 before deploying the "globally-relevant" flag, as incorrect use could cause
 clients to use inappropriate service parameters after network changes.
 
-# Resolver Behavior
+# Intermediary Behavior
 
-Recursive resolvers MUST pass the "globally-relevant" SvcParamKey through
-to clients transparently, without modification.
+DNS intermediaries, such as recursive resolvers, forwarders, and DNS proxies,
+do not modify the RDATA of the records they relay. Accordingly, an
+intermediary that relays an SVCB or HTTPS record passes the
+"globally-relevant" SvcParamKey through unchanged. The assertion of global
+relevance is made by the zone operator, and intermediaries are not in a
+position to make or override this determination.
 
-Resolvers MUST NOT add or remove the "globally-relevant" flag. The assertion
-of global relevance is made by the authoritative server for the zone, and
-resolvers are not in a position to make or override this determination.
+Some intermediaries synthesize answers, for example a filtering resolver
+that answers from local policy data. When an intermediary synthesizes a
+response, it is effectively acting as the source of that answer. Such
+synthesized answers SHOULD NOT carry the "globally-relevant" flag, as the
+intermediary cannot assert that its locally-generated response is valid on
+other networks.
 
-Some resolvers modify DNS responses for operational purposes, such as DNS64
-synthesis {{?RFC6147}} or content filtering. When a resolver synthesizes or
-rewrites a response, it is effectively acting as the authoritative source for
-that modified answer. Such synthesized answers SHOULD NOT carry
-the "globally-relevant" flag, as the resolver cannot assert that its
-locally-modified response is valid on other networks.
+Because the flag is carried in the RDATA of the SVCB or HTTPS record, it is
+covered by the RRset's DNSSEC signature when the zone is signed. An
+intermediary relaying a record therefore never needs to remove the flag, and
+a validating client verifies the flag along with the rest of the record. See
+{{dnssec}}.
 
 
 # Security Considerations
@@ -255,7 +266,7 @@ already need to enforce policies at layers beyond DNS, such as IP-level or
 SNI-based firewalling. The "globally-relevant" flag does not change this.
 
 
-## DNSSEC Considerations
+## DNSSEC Considerations {#dnssec}
 
 Where DNSSEC validation is employed, the "globally-relevant" flag does not
 change validation requirements. Cached records that were validated remain
