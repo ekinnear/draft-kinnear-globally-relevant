@@ -372,11 +372,9 @@ value would be carried to every network on which the client reuses the record.
 To avoid such leakage, zone operators SHOULD set the "globally-relevant" flag
 only on records whose contents are identical for all clients. Zone operators
 SHOULD NOT set the flag on records whose contents are selected per query or
-per client, including by random selection among endpoints. A zone operator
-that load balances across several endpoints can instead publish all of them
-in every response. Deployments that serve the same record to all clients,
-such as services reached via anycast addresses, are best suited to the
-"globally-relevant" flag.
+per client, including by random selection among endpoints. Deployments that
+serve the same record to all clients, such as services reached via anycast
+addresses, are best suited to the "globally-relevant" flag.
 
 
 # IANA Considerations
